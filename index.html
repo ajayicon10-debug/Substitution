@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Substitution & Timetable Manager</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8f9fa;
+            color: #212529;
+            margin: 0;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+            position: relative;
+        }
+        
+        /* View Management */
+        .view-section { display: none; }
+        .view-section.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 15px;
+            margin-bottom: 25px;
+        }
+        .header-container h1 {
+            color: #0056b3;
+            margin: 0;
+            border: none;
+            padding: 0;
+        }
+        h2 { color: #0056b3; text-align: center; }
+
+        .control-panel {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #dee2e6;
+        }
+        #status-message {
+            text-align: center;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        .status-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status-warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .status-info { background-color: #cce5ff; color: #004085; border: 1px solid #b8daff; }
+
+        .settings-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .settings-bar select, .settings-bar input[type="file"], .filter-select {
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            font-size: 1em;
+            min-width: 250px;
+        }
+
+        .teacher-selection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .teacher-checkbox label {
+            display: block;
+            padding: 10px;
+            background-color: #fff;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: center;
+            font-weight: bold;
+            font-size: 0.95em;
+            transition: all 0.2s ease-in-out;
+        }
+        .teacher-checkbox input:checked + label {
+            background-color: #007bff !important;
+            color: white;
+            border-color: #0056b3;
+        }
+        .teacher-checkbox input { display: none; }
+        
+        .button-group {
+            text-align: center;
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+        button {
+            padding: 12px 25px;
+            font-size: 1em;
+            font-weight: bold;
+            border-radius: 6px;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn-primary { background-color: #007bff; color: white; }
+        .btn-primary:hover { background-color: #0056b3; }
+        .btn-secondary { background-color: #6c757d; color: white; }
+        .btn-secondary:hover { background-color: #5a6268; }
+        .btn-success { background-color: #28a745; color: white; }
+        .btn-success:hover { background-color: #218838; }
+        .btn-danger { background-color: #dc3545; color: white; }
+        .btn-danger:hover { background-color: #c82333; }
+        .btn-info { background-color: #17a2b8; color: white; }
+        .btn-info:hover { background-color: #138496; }
+        
+        /* Master Timetable Hub Cards */
+        .hub-grid {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 40px;
+            margin-bottom: 40px;
+        }
+        .hub-card {
+            background: #fff;
+            border: 2px solid #007bff;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            flex: 1;
+            max-width: 400px;
+            box-shadow: 0 4px 15px rgba(0,123,255,0.1);
+        }
+        .hub-card:hover {
+            transform: translateY(-5px);
+            background: #007bff;
+            color: white;
+        }
+        .hub-card h3 { font-size: 1.5em; margin: 0 0 10px 0; }
+        .hub-card p { margin: 0; opacity: 0.9; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            background: white;
+        }
+        th, td {
+            border: 1px solid #dee2e6;
+            padding: 10px;
+            text-align: center;
+        }
+        th { background-color: #e9ecef; font-weight: bold; }
+        .sub-table td { text-align: left; }
+        
+        /* Timetable Blocks */
+        .tt-block {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .tt-block-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #0056b3;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .tt-block-header h3 { margin: 0; color: #0056b3; }
+        .btn-sm { padding: 8px 15px; font-size: 0.85em; }
+
+        .substitute-buttons button { background-color: #e9ecef; color: #333; padding: 5px 10px; margin: 2px; font-size: 0.9em; border: 1px solid #ccc; }
+        .substitute-buttons button.teaches-class { background-color: #ffe4e1; color: #8b0000; border-color: #ffb6c1; font-weight: 600; }
+        .substitute-buttons button.selected { background-color: #28a745 !important; color: white !important; border-color: #1e7e34 !important; }
+        .substitute-buttons button:disabled { background-color: #f8f9fa !important; color: #adb5bd !important; cursor: not-allowed; border-color: #dee2e6 !important; }
+        
+        /* Busy Teacher Styling */
+        .substitute-buttons button.busy-teacher-btn { background-color: #f8f9fa; color: #dc3545; border: 1px dashed #dc3545; font-weight: 500; }
+        .substitute-buttons button.busy-teacher-btn:hover { background-color: #f5c6cb; }
+        .substitute-buttons button.busy-teacher-btn.selected { background-color: #dc3545 !important; color: white !important; border-style: solid !important; }
+        .busy-container { display: inline-block; border-left: 2px solid #dc3545; padding-left: 5px; margin-left: 5px; }
+
+        .hidden { display: none !important; }
+
+        /* Split Cell Formatting for Class Timetable */
+        .cell-subject { font-weight: bold; color: #0056b3; border-bottom: 1px dashed #adb5bd !important; }
+        .cell-teacher { color: #495057; font-size: 0.9em; font-weight: bold; background-color: #f8f9fa; }
+
+        /* Class Hover Cells (For Step 2) */
+        .class-hover-cell { cursor: help; color: #0056b3; font-weight: 500; transition: background-color 0.2s; }
+        .class-hover-cell:hover { background-color: #e9ecef; }
+
+        /* Tooltip Styles */
+        .teacher-tooltip { position: absolute; background: white; border: 1px solid #adb5bd; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); padding: 12px; z-index: 1000; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; font-size: 0.9em; color: #333; }
+        .teacher-tooltip.visible { opacity: 1; }
+        .teacher-tooltip h4 { margin: 0 0 5px 0; color: #0056b3; text-align: center; border-bottom: 1px solid #dee2e6; padding-bottom: 5px; }
+        .teacher-tooltip .tooltip-subjects { text-align: center; font-size: 0.85em; color: #6c757d; margin-bottom: 10px; }
+        
+        /* Highlight Colors for Tooltip */
+        .tt-free { background-color: #ffffff; color: #adb5bd;}
+        .tt-original { background-color: #d4edda; color: #155724; font-weight: 500;} /* Green */
+        .tt-sub { background-color: #fff3cd; color: #856404; font-weight: 500;} /* Yellow */
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="view-substitution" class="view-section active">
+        <div class="header-container">
+            <h1>Daily Substitution Manager</h1>
+            <button id="nav-to-hub-btn" class="btn-info">View Master Timetables</button>
+        </div>
+        
+        <div class="control-panel">
+            <div id="status-message" class="status-info">Loading application...</div>
+            
+            <div class="settings-bar">
+                <div>
+                    <label for="day-selector"><strong>Select Day: </strong></label>
+                    <select id="day-selector">
+                        <option value="MON">Monday</option>
+                        <option value="TUE">Tuesday</option>
+                        <option value="WED">Wednesday</option>
+                        <option value="THURS">Thursday</option>
+                        <option value="FRI">Friday</option>
+                        <option value="SAT">Saturday</option>
+                    </select>
+                </div>
+                <div id="manual-upload-section" class="hidden">
+                    <label for="timetable-upload"><strong>Manual Upload: </strong></label>
+                    <input type="file" id="timetable-upload" accept=".xlsx, .xls, .csv">
+                </div>
+            </div>
+
+            <h2>Step 1: Select Absent Teachers</h2>
+            <div id="teacher-selection-container" class="teacher-selection-grid"></div>
+            <div class="button-group">
+                <button id="find-substitutes-btn" class="btn-primary">Find Substitutes</button>
+                <button onclick="window.location.reload()" class="btn-secondary">Reset All</button>
+            </div>
+        </div>
+
+        <div id="assignment-section" class="hidden control-panel">
+            <h2>Step 2: Assign Substitutes for Each Period</h2>
+            <div id="assignment-tables"></div>
+            
+            <div id="cascade-tables-container"></div>
+            
+            <div class="button-group" style="margin-top: 30px;">
+                <button id="generate-table-btn" class="btn-success">Generate Final Substitution Table</button>
+            </div>
+        </div>
+
+        <div id="final-report-section" class="hidden control-panel">
+            <h2 id="final-report-heading">Final Substitution Report</h2>
+            <table class="sub-table" id="final-report-table">
+                <thead>
+                    <tr>
+                        <th>Period</th><th>Class</th><th>Section</th><th>Subject</th><th>Substitute Teacher</th><th>Substitution For</th>
+                    </tr>
+                </thead>
+                <tbody id="final-report-table-body"></tbody>
+            </table>
+            <div class="button-group">
+                <button id="download-excel-btn" class="btn-primary">Download as Excel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-hub" class="view-section">
+        <div class="header-container">
+            <h1>Master Timetables</h1>
+            <button class="nav-back-main-btn btn-secondary">Back to Substitutions</button>
+        </div>
+        
+        <h2 style="color: #6c757d; font-weight: normal;">Select a view below</h2>
+        
+        <div class="hub-grid">
+            <div class="hub-card" id="card-teacher-tt">
+                <h3>Teacher Timetables</h3>
+                <p>View weekly schedules sorted by Staff member.</p>
+            </div>
+            <div class="hub-card" id="card-class-tt">
+                <h3>Class Timetables</h3>
+                <p>View weekly schedules sorted by Grade & Section.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-teacher-tt" class="view-section">
+        <div class="header-container">
+            <h1>Teacher Timetables</h1>
+            <button class="nav-back-main-btn btn-secondary">Back to Substitutions</button>
+        </div>
+        <div class="control-panel">
+            <div style="text-align: center; display: flex; justify-content: center; gap: 15px; align-items: center; flex-wrap: wrap;">
+                <div>
+                    <label><strong>Filter: </strong></label>
+                    <select id="filter-teacher-tt" class="filter-select">
+                        <option value="ALL">Show All Teachers</option>
+                    </select>
+                </div>
+                <button id="download-all-teacher-btn" class="btn-success">Download All as Excel</button>
+                <button id="back-to-hub-btn-1" class="btn-secondary">Back to Hub</button>
+            </div>
+        </div>
+        <div id="teacher-tt-container"></div>
+    </div>
+
+    <div id="view-class-tt" class="view-section">
+        <div class="header-container">
+            <h1>Class Timetables</h1>
+            <button class="nav-back-main-btn btn-secondary">Back to Substitutions</button>
+        </div>
+        <div class="control-panel">
+            <div style="text-align: center; display: flex; justify-content: center; gap: 15px; align-items: center; flex-wrap: wrap;">
+                <div>
+                    <label><strong>Filter: </strong></label>
+                    <select id="filter-class-tt" class="filter-select">
+                        <option value="ALL">Show All Classes</option>
+                    </select>
+                </div>
+                <button id="download-all-class-btn" class="btn-success">Download All as Excel</button>
+                <button id="back-to-hub-btn-2" class="btn-secondary">Back to Hub</button>
+            </div>
+        </div>
+        <div id="class-tt-container"></div>
+    </div>
+
+</div>
+
+<div id="teacher-tooltip" class="teacher-tooltip"></div>
+<div id="class-tooltip" class="teacher-tooltip" style="min-width: 200px;"></div>
+
+<script>
+    // --- Global Variables & Memory Banks ---
+    const freePeriod = { class: '-', section: '-', subject: 'Free' };
+    const daysOfWeek = ["MON", "TUE", "WED", "THURS", "FRI", "SAT"];
+    
+    let teacherData = []; 
+    let globalSheet1Data = null; 
+    let globalSheet2Data = null; 
+    let globalSheet3Data = null; 
+
+    let initialToNameMap = new Map();
+    let nameToInitialMap = new Map();
+    
+    let masterClassData = {}; 
+    let masterTeacherData = {}; 
+    let classTeacherMap = {}; 
+
+    let assignments = {};
+    let removedPeriods = new Set();
+    let MAX_PERIODS = 4; 
+
+    // --- DOM Elements ---
+    const teacherSelectionContainer = document.getElementById('teacher-selection-container');
+    const findSubstitutesBtn = document.getElementById('find-substitutes-btn');
+    const assignmentSection = document.getElementById('assignment-section');
+    const assignmentTablesContainer = document.getElementById('assignment-tables');
+    const generateTableBtn = document.getElementById('generate-table-btn');
+    const finalReportSection = document.getElementById('final-report-section');
+    const finalReportTableBody = document.querySelector('#final-report-table tbody');
+    const finalReportHeading = document.querySelector('#final-report-section h2');
+    const downloadExcelBtn = document.getElementById('download-excel-btn');
+    const statusMessage = document.getElementById('status-message');
+    const daySelector = document.getElementById('day-selector');
+    const fileUpload = document.getElementById('timetable-upload');
+    const manualUploadSection = document.getElementById('manual-upload-section');
+    const tooltip = document.getElementById('teacher-tooltip');
+    const classTooltip = document.getElementById('class-tooltip');
+
+    // View Management Elements
+    const viewSubstitution = document.getElementById('view-substitution');
+    const viewHub = document.getElementById('view-hub');
+    const viewTeacherTT = document.getElementById('view-teacher-tt');
+    const viewClassTT = document.getElementById('view-class-tt');
+    
+    // Navigation Listeners
+    document.getElementById('nav-to-hub-btn').addEventListener('click', () => switchView(viewHub));
+    document.getElementById('card-teacher-tt').addEventListener('click', () => { switchView(viewTeacherTT); renderTeacherMasterTables(); });
+    document.getElementById('card-class-tt').addEventListener('click', () => { switchView(viewClassTT); renderClassMasterTables(); });
+    document.getElementById('back-to-hub-btn-1').addEventListener('click', () => switchView(viewHub));
+    document.getElementById('back-to-hub-btn-2').addEventListener('click', () => switchView(viewHub));
+    document.querySelectorAll('.nav-back-main-btn').forEach(btn => btn.addEventListener('click', () => switchView(viewSubstitution)));
+
+    function switchView(targetView) {
+        document.querySelectorAll('.view-section').forEach(view => view.classList.remove('active'));
+        targetView.classList.add('active');
+        window.scrollTo(0, 0);
+    }
+
+    const isFree = (period) => !period || period.subject.toLowerCase() === 'free';
+    const calculateFreePeriods = (teacherInitial) => {
+        const t = teacherData.find(teacher => teacher.initial === teacherInitial);
+        if (!t || t.isSpecialCCA) return 0;
+        return t.timetable.filter(isFree).length;
+    };
+
+    function setDefaultDay() {
+        const dayIndex = new Date().getDay(); 
+        const days = ["MON", "MON", "TUE", "WED", "THURS", "FRI", "SAT"]; 
+        daySelector.value = days[dayIndex === 0 ? 1 : dayIndex]; 
+    }
+
+    function resolveTeacherName(initial) {
+        const cleanInitial = initial.trim();
+        if (initialToNameMap.has(cleanInitial)) return initialToNameMap.get(cleanInitial);
+        return `NO NAME`;
+    }
+
+    function extractCellInfo(cell) {
+        if (!cell || typeof cell !== 'string') return null;
+        cell = cell.trim();
+        if (cell === '') return null;
+        
+        const parts = cell.split(/\s+/);
+        if (parts.length < 2) return null; 
+
+        const teachersStr = parts.pop(); 
+        const subject = parts.join(" ");
+        return { subject: subject, teachers: teachersStr.split('/') };
+    }
+
+    // --- Core Master Timetable Builder ---
+    function buildMasterTimetables() {
+        masterClassData = {}; masterTeacherData = {}; classTeacherMap = {};
+        initialToNameMap.clear(); nameToInitialMap.clear();
+
+        if (!globalSheet1Data || globalSheet1Data.length < 3) return;
+
+        if (globalSheet3Data && globalSheet3Data.length > 0) {
+            globalSheet3Data.forEach(row => {
+                if (row && row[0] && row[1]) {
+                    const fullName = String(row[0]).trim(); const initial = String(row[1]).trim();
+                    if(initial !== '' && fullName !== '') { initialToNameMap.set(initial, fullName); nameToInitialMap.set(fullName, initial); }
+                }
+            });
+        }
+
+        const classHeaders = globalSheet1Data[0];
+        const classTeachersRow = globalSheet1Data[1];
+        
+        let maxPeriodFound = 0;
+        for (let r = 2; r < globalSheet1Data.length; r++) {
+            if (!globalSheet1Data[r]) continue;
+            const pVal = parseFloat(globalSheet1Data[r][1]);
+            if (!isNaN(pVal) && pVal > maxPeriodFound) maxPeriodFound = pVal;
+        }
+        MAX_PERIODS = maxPeriodFound > 0 ? maxPeriodFound : 4;
+
+        for (let c = 2; c < classHeaders.length; c++) {
+            if (classHeaders[c]) {
+                const classKey = classHeaders[c].toString().trim();
+                masterClassData[classKey] = Array(MAX_PERIODS).fill(null).map(() => ({}));
+                masterClassData[classKey].forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
+                
+                let ctInit = classTeachersRow && classTeachersRow[c] ? classTeachersRow[c].toString().trim() : "";
+                classTeacherMap[classKey] = {
+                    initial: ctInit,
+                    fullName: ctInit ? resolveTeacherName(ctInit) : "Not Assigned"
+                };
+            }
+        }
+
+        if (globalSheet2Data && globalSheet2Data.length > 0) {
+            globalSheet2Data.forEach(row => {
+                if (row && row[0]) {
+                    const val = String(row[0]).trim();
+                    if (val !== '') {
+                        let initial = nameToInitialMap.has(val) ? nameToInitialMap.get(val) : val;
+                        if (!masterTeacherData[initial]) {
+                            masterTeacherData[initial] = { fullName: resolveTeacherName(initial), timetable: Array(MAX_PERIODS).fill(null).map(() => ({})) };
+                            masterTeacherData[initial].timetable.forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
+                        }
+                    }
+                }
+            });
+        }
+
+        let currentDay = null;
+        for (let r = 2; r < globalSheet1Data.length; r++) {
+            const row = globalSheet1Data[r];
+            if (!row) continue;
+            if (row[0] && typeof row[0] === 'string' && row[0].trim() !== '') currentDay = row[0].trim().toUpperCase();
+            if (!daysOfWeek.includes(currentDay)) continue;
+            const periodVal = parseFloat(row[1]);
+            if (isNaN(periodVal) || periodVal === 0) continue; 
+            const periodIndex = periodVal - 1; 
+            if (periodIndex < 0 || periodIndex >= MAX_PERIODS) continue;
+
+            for (let c = 2; c < classHeaders.length; c++) {
+                const classFullName = classHeaders[c]; 
+                if (!classFullName) continue;
+                const classKey = classFullName.toString().trim();
+                const cellVal = row[c];
+                
+                if (!cellVal || cellVal.toString().trim() === '') continue;
+                const cellStr = cellVal.toString().trim();
+                
+                if (masterClassData[classKey]) masterClassData[classKey][periodIndex][currentDay] = cellStr;
+
+                if (cellStr.toUpperCase() !== 'CCA') {
+                    const info = extractCellInfo(cellStr);
+                    if (info) {
+                        info.teachers.forEach(tInit => {
+                            const init = tInit.trim();
+                            if (init !== '') {
+                                if (!masterTeacherData[init]) {
+                                    masterTeacherData[init] = { fullName: resolveTeacherName(init), timetable: Array(MAX_PERIODS).fill(null).map(() => ({})) };
+                                    masterTeacherData[init].timetable.forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
+                                }
+                                const existing = masterTeacherData[init].timetable[periodIndex][currentDay];
+                                if (existing && existing !== "-") {
+                                    if(!existing.includes(classKey)) masterTeacherData[init].timetable[periodIndex][currentDay] = existing + ", " + classKey;
+                                } else {
+                                    masterTeacherData[init].timetable[periodIndex][currentDay] = classKey;
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        }
+        populateDropdowns();
+    }
+
+    function populateDropdowns() {
+        const tSelect = document.getElementById('filter-teacher-tt');
+        tSelect.innerHTML = '<option value="ALL">Show All Teachers</option>';
+        Object.keys(masterTeacherData).sort().forEach(init => {
+            const name = masterTeacherData[init].fullName;
+            tSelect.innerHTML += `<option value="${init}">${name === 'NO NAME' ? init : `${name} (${init})`}</option>`;
+        });
+
+        const cSelect = document.getElementById('filter-class-tt');
+        cSelect.innerHTML = '<option value="ALL">Show All Classes</option>';
+        Object.keys(masterClassData).sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).forEach(cls => {
+            cSelect.innerHTML += `<option value="${cls}">${cls}</option>`;
+        });
+    }
+
+    // --- Rendering HTML Timetables ---
+    function generateTableHTML(title, dataMatrix, exportType, exportId) {
+        let headersHTML = `<tr><th>Period</th>` + daysOfWeek.map(d => `<th>${d}</th>`).join('') + `</tr>`;
+        let rowsHTML = '';
+        
+        for(let i = 0; i < MAX_PERIODS; i++) {
+            if (exportType === 'class') {
+                let subjCells = ''; let teachCells = '';
+                daysOfWeek.forEach(d => {
+                    let val = dataMatrix[i][d];
+                    if (val === "-" || !val) {
+                        subjCells += `<td class="tt-free class-subj"></td>`;
+                        teachCells += `<td class="tt-free class-teach"></td>`;
+                    } else if (val.toUpperCase() === 'CCA') {
+                        subjCells += `<td class="tt-sub class-subj">CCA</td>`;
+                        teachCells += `<td class="tt-sub class-teach"></td>`;
+                    } else {
+                        const info = extractCellInfo(val);
+                        if (info) {
+                            subjCells += `<td class="class-subj">${info.subject}</td>`;
+                            teachCells += `<td class="class-teach">${info.teachers.join('/')}</td>`;
+                        } else {
+                            subjCells += `<td class="class-subj">${val}</td>`;
+                            teachCells += `<td class="class-teach"></td>`;
+                        }
+                    }
+                });
+                rowsHTML += `<tr><td rowspan="2"><strong>${i + 1}</strong></td>${subjCells}</tr><tr>${teachCells}</tr>`;
+            } else {
+                let rowCells = `<td><strong>${i + 1}</strong></td>`;
+                daysOfWeek.forEach(d => {
+                    let val = dataMatrix[i][d];
+                    rowCells += `<td class="${val === "-" ? 'tt-free' : ''}">${val === "-" ? "" : val}</td>`;
+                });
+                rowsHTML += `<tr>${rowCells}</tr>`;
+            }
+        }
+
+        return `
+            <div class="tt-block">
+                <div class="tt-block-header">
+                    <h3>${title}</h3>
+                    <button class="btn-primary btn-sm" onclick="exportMasterToExcel('${exportType}', '${exportId}', '${title}')">Download as Excel</button>
+                </div>
+                <table><thead>${headersHTML}</thead><tbody>${rowsHTML}</tbody></table>
+            </div>
+        `;
+    }
+
+    function renderTeacherMasterTables() {
+        const container = document.getElementById('teacher-tt-container');
+        const filter = document.getElementById('filter-teacher-tt').value;
+        container.innerHTML = '';
+        Object.keys(masterTeacherData).sort().forEach(init => {
+            if (filter === 'ALL' || filter === init) {
+                const name = masterTeacherData[init].fullName;
+                container.innerHTML += generateTableHTML(name === 'NO NAME' ? `Timetable - ${init}` : `Timetable - ${name} (${init})`, masterTeacherData[init].timetable, 'teacher', init);
+            }
+        });
+    }
+
+    function renderClassMasterTables() {
+        const container = document.getElementById('class-tt-container');
+        const filter = document.getElementById('filter-class-tt').value;
+        container.innerHTML = '';
+        Object.keys(masterClassData).sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).forEach(cls => {
+            if (filter === 'ALL' || filter === cls) {
+                container.innerHTML += generateTableHTML(`Class Timetable - ${cls}`, masterClassData[cls], 'class', cls);
+            }
+        });
+    }
+
+    document.getElementById('filter-teacher-tt').addEventListener('change', renderTeacherMasterTables);
+    document.getElementById('filter-class-tt').addEventListener('change', renderClassMasterTables);
+
+    // --- Excel Export Engine ---
+    function populateWorksheet(worksheet, type, id, title) {
+        worksheet.mergeCells('A1:H1'); 
+        const titleCell = worksheet.getCell('A1');
+        titleCell.value = title.toUpperCase();
+        titleCell.font = { name: 'Times New Roman', size: 14, bold: true };
+        titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
+
+        const headers = ["Period", "MON", "TUE", "WED", "THURS", "FRI", "SAT"];
+        const headerRow = worksheet.addRow(headers);
+        headerRow.font = { name: 'Times New Roman', bold: true };
+        headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
+        headerRow.eachCell((cell) => {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE9ECEF' } };
+            cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+        });
+
+        let dataMatrix = type === 'class' ? masterClassData[id] : masterTeacherData[id].timetable;
+
+        for (let i = 0; i < MAX_PERIODS; i++) {
+            if (type === 'class') {
+                const rowSubj = [i + 1]; const rowTeach = [""];
+                daysOfWeek.forEach(d => {
+                    let val = dataMatrix[i][d];
+                    if (val === "-" || !val) {
+                        rowSubj.push(""); rowTeach.push("");
+                    } else if (val.toUpperCase() === 'CCA') {
+                        rowSubj.push("CCA"); rowTeach.push("");
+                    } else {
+                        const info = extractCellInfo(val);
+                        if (info) {
+                            rowSubj.push(info.subject); rowTeach.push(info.teachers.join('/'));
+                        } else {
+                            rowSubj.push(val); rowTeach.push("");
+                        }
+                    }
+                });
+                
+                const r1 = worksheet.addRow(rowSubj); const r2 = worksheet.addRow(rowTeach);
+                worksheet.mergeCells(`A${r1.number}:A${r2.number}`);
+                
+                [r1, r2].forEach((r, idx) => r.eachCell((cell, colNumber) => {
+                    cell.font = idx === 0 ? { name: 'Times New Roman', bold: true } : { name: 'Times New Roman' };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+                }));
+            } else {
+                const rowData = [i + 1];
+                daysOfWeek.forEach(d => rowData.push(dataMatrix[i][d] === "-" ? "" : dataMatrix[i][d]));
+                const row = worksheet.addRow(rowData);
+                row.eachCell((cell) => {
+                    cell.font = { name: 'Times New Roman' }; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+                });
+            }
+        }
+        worksheet.columns = [ { width: 10 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 } ];
+    }
+
+    async function exportMasterToExcel(type, id, title) {
+        const workbook = new ExcelJS.Workbook();
+        let sheetName = id.replace(/[\\\/\?\*\[\]]/g, '').substring(0, 31);
+        const worksheet = workbook.addWorksheet(sheetName);
+        populateWorksheet(worksheet, type, id, title);
+        const buffer = await workbook.xlsx.writeBuffer();
+        saveAs(new Blob([buffer]), `${title}.xlsx`);
+    }
+
+    async function exportAllMasterToExcel(type) {
+        const workbook = new ExcelJS.Workbook();
+        const dataObj = type === 'class' ? masterClassData : masterTeacherData;
+        const keys = type === 'class' ? Object.keys(dataObj).sort((a, b) => a.localeCompare(b, undefined, {numeric: true})) : Object.keys(dataObj).sort();
+
+        if (keys.length === 0) { alert("No data available to export."); return; }
+
+        for (const key of keys) {
+            let sheetName = key.replace(/[\\\/\?\*\[\]]/g, '').substring(0, 31);
+            const worksheet = workbook.addWorksheet(sheetName);
+            const title = type === 'class' ? `Class Timetable - ${key}` : `Timetable - ${masterTeacherData[key].fullName} (${key})`;
+            populateWorksheet(worksheet, type, key, title);
+        }
+
+        const fileName = type === 'class' ? "All_Class_Timetables.xlsx" : "All_Teacher_Timetables.xlsx";
+        const buffer = await workbook.xlsx.writeBuffer();
+        saveAs(new Blob([buffer]), fileName);
+    }
+
+    document.getElementById('download-all-teacher-btn').addEventListener('click', () => exportAllMasterToExcel('teacher'));
+    document.getElementById('download-all-class-btn').addEventListener('click', () => exportAllMasterToExcel('class'));
+
+    // --- Daily Substitution Logic & Cascade Engine ---
+    function parseDailyTimetable(targetDay) {
+        const teachersMap = new Map();
+        Object.keys(masterTeacherData).forEach(init => {
+            teachersMap.set(init, { initial: init, fullName: masterTeacherData[init].fullName, isSpecialCCA: false, timetable: Array(MAX_PERIODS).fill(null).map(() => ({...freePeriod})), classesTaught: new Set(), subjectsTaught: new Set() });
+        });
+
+        const classHeaders = globalSheet1Data[0];
+        for (let r = 2; r < globalSheet1Data.length; r++) {
+            const row = globalSheet1Data[r]; if (!row) continue;
+            const periodVal = parseFloat(row[1]); if (isNaN(periodVal) || periodVal === 0) continue;
+
+            for (let c = 2; c < row.length; c++) {
+                const cellVal = row[c]; if (cellVal && typeof cellVal === 'string' && cellVal.trim().toUpperCase() === 'CCA') continue;
+                const info = extractCellInfo(cellVal);
+                if (info) {
+                    const classFullName = classHeaders[c]; let classKey = "";
+                    if (classFullName) {
+                        const classStr = classFullName.toString().trim(); const firstSpaceIndex = classStr.indexOf(' ');
+                        let className = classStr; let sectionName = '';
+                        if (firstSpaceIndex !== -1) { className = classStr.substring(0, firstSpaceIndex).trim(); sectionName = classStr.substring(firstSpaceIndex + 1).trim(); }
+                        classKey = `${className} ${sectionName}`.trim();
+                    }
+                    info.teachers.forEach(tInit => {
+                        const cleanInit = tInit.trim();
+                        if (cleanInit !== '' && teachersMap.has(cleanInit)) {
+                            if (classKey !== "") teachersMap.get(cleanInit).classesTaught.add(classKey);
+                            if (info.subject && info.subject.toUpperCase() !== 'FREE') teachersMap.get(cleanInit).subjectsTaught.add(info.subject.trim());
+                        }
+                    });
+                }
+            }
+        }
+
+        let currentDay = null; let ccaTeacher = { initial: 'CCA', fullName: 'CCA DUTIES', isSpecialCCA: true, timetable: [] };
+        for (let r = 2; r < globalSheet1Data.length; r++) {
+            const row = globalSheet1Data[r]; if (!row) continue;
+            if (row[0] && typeof row[0] === 'string' && row[0].trim() !== '') currentDay = row[0].trim().toUpperCase();
+            if (currentDay !== targetDay.toUpperCase()) continue;
+
+            const periodVal = parseFloat(row[1]); if (isNaN(periodVal) || periodVal === 0) continue; 
+            const periodIndex = periodVal - 1; 
+
+            for (let c = 2; c < classHeaders.length; c++) {
+                const classFullName = classHeaders[c]; if (!classFullName) continue;
+                const classStr = classFullName.toString().trim(); const firstSpaceIndex = classStr.indexOf(' ');
+                let className = classStr; let sectionName = '';
+                if (firstSpaceIndex !== -1) { className = classStr.substring(0, firstSpaceIndex).trim(); sectionName = classStr.substring(firstSpaceIndex + 1).trim(); }
+
+                const cellVal = row[c];
+                if (cellVal && typeof cellVal === 'string' && cellVal.trim().toUpperCase() === 'CCA') {
+                    ccaTeacher.timetable.push({ periodIndex: periodIndex, class: className, section: sectionName, subject: 'CCA', uniqueId: `CCA_${periodIndex}_${className.replace(/\s+/g, '')}_${sectionName.replace(/\s+/g, '')}`}); continue;
+                }
+
+                const info = extractCellInfo(cellVal);
+                if (info) {
+                    info.teachers.forEach(tInit => {
+                        const cleanInit = tInit.trim();
+                        if (cleanInit !== '' && teachersMap.has(cleanInit)) teachersMap.get(cleanInit).timetable[periodIndex] = { class: className, section: sectionName, subject: info.subject };
+                    });
+                }
+            }
+        }
+
+        const result = Array.from(teachersMap.values());
+        result.sort((a, b) => a.initial.localeCompare(b.initial)); 
+        if (ccaTeacher.timetable.length > 0) {
+            ccaTeacher.timetable.sort((a, b) => {
+                const classCompare = (a.class || '').localeCompare(b.class || '', undefined, {numeric: true});
+                if (classCompare !== 0) return classCompare;
+                const secCompare = (a.section || '').localeCompare(b.section || '');
+                if (secCompare !== 0) return secCompare;
+                return a.periodIndex - b.periodIndex;
+            });
+            result.unshift(ccaTeacher);
+        }
+        return result;
+    }
+
+    function processExcelData() {
+        if (!globalSheet1Data) return;
+        try {
+            buildMasterTimetables(); 
+            const selectedDay = daySelector.value;
+            const newTeacherData = parseDailyTimetable(selectedDay);
+            teacherData.length = 0; teacherData.push(...newTeacherData);
+
+            let msg = `Successfully loaded data! Showing Substitutions for ${selectedDay}. (Max Periods: ${MAX_PERIODS})`;
+            statusMessage.textContent = msg; statusMessage.className = 'status-success';
+            assignments = {}; removedPeriods.clear(); assignmentSection.classList.add('hidden'); finalReportSection.classList.add('hidden'); initializeUI();
+        } catch (error) {
+            statusMessage.textContent = `Error organizing data: ${error.message}`; statusMessage.className = 'status-warning'; console.error(error);
+        }
+    }
+
+    async function autoLoadTimetable() {
+        try {
+            statusMessage.textContent = 'Attempting to automatically load timetable.xlsx...'; statusMessage.className = 'status-info';
+            const response = await fetch('timetable.xlsx'); if (!response.ok) throw new Error('File not found or blocked.');
+            const data = await response.arrayBuffer(); const workbook = XLSX.read(data, { type: 'array' });
+            globalSheet1Data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+            if (workbook.SheetNames.length > 1) globalSheet2Data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[1]], { header: 1 });
+            if (workbook.SheetNames.length > 2) globalSheet3Data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[2]], { header: 1 });
+            processExcelData();
+        } catch (error) {
+            statusMessage.innerHTML = `Could not auto-load <b>timetable.xlsx</b>. Please select the file manually below.`;
+            statusMessage.className = 'status-warning'; manualUploadSection.classList.remove('hidden');
+        }
+    }
+
+    function initializeUI() {
+        teacherSelectionContainer.innerHTML = ''; if (teacherData.length === 0) return;
+        teacherData.forEach(teacher => {
+            const div = document.createElement('div'); div.className = 'teacher-checkbox';
+            let displayName;
+            if (teacher.isSpecialCCA) {
+                displayName = teacher.fullName;
+                div.innerHTML = `<input type="checkbox" id="teacher-${teacher.initial}" name="absent-teacher" value="${teacher.initial}"><label style="background-color: #fff3cd; border-color: #ffeeba; color: #856404;" for="teacher-${teacher.initial}">${displayName}</label>`;
+            } else {
+                displayName = teacher.fullName === 'NO NAME' ? `NO NAME (${teacher.initial})` : `${teacher.fullName} (${teacher.initial})`;
+                div.innerHTML = `<input type="checkbox" id="teacher-${teacher.initial}" name="absent-teacher" value="${teacher.initial}"><label for="teacher-${teacher.initial}">${displayName}</label>`;
+            }
+            teacherSelectionContainer.appendChild(div);
+        });
+    }
+
+    daySelector.addEventListener('change', processExcelData);
+    fileUpload.addEventListener('change', function(e) {
+        const file = e.target.files[0]; if (!file) return;
+        statusMessage.textContent = 'Processing uploaded file...'; statusMessage.className = 'status-info';
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                const data = new Uint8Array(evt.target.result); const workbook = XLSX.read(data, { type: 'array' });
+                globalSheet1Data = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+                globalSheet2Data = workbook.SheetNames.length > 1 ? XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[1]], { header: 1 }) : null;
+                globalSheet3Data = workbook.SheetNames.length > 2 ? XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[2]], { header: 1 }) : null;
+                processExcelData();
+            } catch (error) { statusMessage.textContent = `Error reading file: ${error.message}`; statusMessage.className = 'status-warning'; }
+        }; reader.readAsArrayBuffer(file);
+    });
+
+    findSubstitutesBtn.addEventListener('click', displayAssignmentTables);
+    generateTableBtn.addEventListener('click', generateFinalReport);
+    assignmentTablesContainer.addEventListener('click', handleAssignmentActions);
+    downloadExcelBtn.addEventListener('click', exportToExcel);
+
+    // --- HTML Generator for Free & Busy Buttons ---
+    function createButtonsHtml(pIndex, uniqueId, targetClassStr, absentTeacherInitial, selectedTeachers) {
+        const freeTeachers = teacherData.filter(t => !t.isSpecialCCA && !selectedTeachers.includes(t.initial) && isFree(t.timetable[pIndex]) && t.initial !== absentTeacherInitial)
+            .map(t => ({ initial: t.initial, freePeriods: calculateFreePeriods(t.initial) }))
+            .sort((a, b) => b.freePeriods - a.freePeriods); 
+            
+        let freeHtml = freeTeachers.map(t => {
+            const fullT = teacherData.find(x => x.initial === t.initial); 
+            const btnClass = (fullT && fullT.classesTaught && fullT.classesTaught.has(targetClassStr)) ? 'teaches-class' : '';
+            return `<button class="${btnClass}" data-absent-teacher="${absentTeacherInitial}" data-period="${pIndex}" data-unique-id="${uniqueId}" data-substitute="${t.initial}">${t.initial} (${t.freePeriods})</button>`;
+        }).join('');
+        
+        const busyTeachers = teacherData.filter(t => !t.isSpecialCCA && !selectedTeachers.includes(t.initial) && !isFree(t.timetable[pIndex]) && t.initial !== absentTeacherInitial);
+        
+        let busyHtml = busyTeachers.map(t => {
+            const subPeriod = t.timetable[pIndex];
+            return `<button class="busy-teacher-btn" data-absent-teacher="${absentTeacherInitial}" data-period="${pIndex}" data-unique-id="${uniqueId}" data-substitute="${t.initial}">${t.initial} (${subPeriod.class} ${subPeriod.section})</button>`;
+        }).join('');
+        
+        let showBusyBtn = busyTeachers.length > 0 ? `<button class="btn-danger show-busy-btn" type="button" style="font-weight:bold; color:white; padding:5px 10px; margin:2px; font-size:0.9em; border-radius:4px;">Show Busy Teachers</button>` : '';
+        
+        let buttonsHtml = freeHtml + (freeHtml ? ' ' : '') + showBusyBtn + `<span class="busy-container hidden">` + busyHtml + `</span>`;
+        if (!freeHtml && !busyHtml) buttonsHtml = `<span class="no-subs">No substitutes available</span>`;
+        
+        return buttonsHtml;
+    }
+
+    function displayAssignmentTables() {
+        const selectedTeachers = Array.from(document.querySelectorAll('input[name="absent-teacher"]:checked')).map(cb => cb.value);
+        if (selectedTeachers.length === 0) { alert('Please select at least one absent teacher.'); return; }
+        
+        assignmentTablesContainer.innerHTML = ''; 
+        document.getElementById('cascade-tables-container').innerHTML = '';
+        document.getElementById('cascade-tables-container').dataset.gapIds = '';
+        
+        assignments = {}; removedPeriods.clear(); 
+
+        selectedTeachers.forEach(absentTeacherInitial => {
+            const absentTeacher = teacherData.find(t => t.initial === absentTeacherInitial); if(!absentTeacher) return;
+            const displayName = absentTeacher.fullName === 'NO NAME' ? `NO NAME (${absentTeacher.initial})` : `${absentTeacher.fullName} (${absentTeacher.initial})`;
+            const tableContainer = document.createElement('div'); tableContainer.innerHTML = `<h3>Substitution Plan for ${displayName}</h3>`;
+            const table = document.createElement('table'); table.innerHTML = `<thead><tr><th>Period</th><th>Class</th><th>Section</th><th>Subject</th><th>Available Teachers</th><th>Assigned</th><th>Actions</th></tr></thead>`;
+            const tbody = document.createElement('tbody');
+            
+            if (absentTeacher.isSpecialCCA) {
+                absentTeacher.timetable.forEach((period) => {
+                    const pIndex = period.periodIndex; const uniqueId = period.uniqueId; const targetClassStr = `${period.class} ${period.section}`.trim();
+                    const classHoverHtml = period.class !== '-' ? ` class="class-hover-cell" data-class-key="${targetClassStr}"` : '';
+                    const buttonsHtml = createButtonsHtml(pIndex, uniqueId, targetClassStr, absentTeacherInitial, selectedTeachers);
+                    
+                    const row = tbody.insertRow();
+                    row.innerHTML = `<td>${pIndex + 1}</td><td${classHoverHtml}>${period.class}</td><td${classHoverHtml}>${period.section}</td><td>${period.subject}</td><td class="substitute-buttons">${buttonsHtml}</td><td class="assigned-teacher" id="assigned-${uniqueId}">Not Assigned</td><td class="action-cell"><button class="btn-danger" data-action="remove-period" data-absent-teacher="${absentTeacherInitial}" data-period="${pIndex}" data-unique-id="${uniqueId}">Remove</button></td>`;
+                });
+            } else {
+                absentTeacher.timetable.forEach((period, periodIndex) => {
+                    if (!isFree(period)) {
+                        const uniqueId = `${absentTeacherInitial}-${periodIndex}`; const targetClassStr = `${period.class} ${period.section}`.trim();
+                        const classHoverHtml = period.class !== '-' ? ` class="class-hover-cell" data-class-key="${targetClassStr}"` : '';
+                        const buttonsHtml = createButtonsHtml(periodIndex, uniqueId, targetClassStr, absentTeacherInitial, selectedTeachers);
+                        
+                        const row = tbody.insertRow();
+                        row.innerHTML = `<td>${periodIndex + 1}</td><td${classHoverHtml}>${period.class}</td><td${classHoverHtml}>${period.section}</td><td>${period.subject}</td><td class="substitute-buttons">${buttonsHtml}</td><td class="assigned-teacher" id="assigned-${uniqueId}">Not Assigned</td><td class="action-cell"><button class="btn-danger" data-action="remove-period" data-absent-teacher="${absentTeacherInitial}" data-period="${periodIndex}" data-unique-id="${uniqueId}">Remove</button></td>`;
+                    }
+                });
+            }
+            table.appendChild(tbody); tableContainer.appendChild(table); assignmentTablesContainer.appendChild(tableContainer);
+        });
+        assignmentSection.classList.remove('hidden'); finalReportSection.classList.add('hidden'); updateAssignmentsUI(); 
+    }
+
+    function handleAssignmentActions(event) {
+        const button = event.target.closest('button'); if (!button) return;
+        
+        if (button.classList.contains('show-busy-btn')) {
+            const container = button.nextElementSibling;
+            if (container && container.classList.contains('busy-container')) {
+                container.classList.toggle('hidden');
+                button.textContent = container.classList.contains('hidden') ? "Show Busy Teachers" : "Hide Busy Teachers";
+            }
+            return;
+        }
+        
+        const { action, absentTeacher, period, uniqueId, substitute } = button.dataset; const periodNum = parseInt(period);
+        
+        if (action === 'remove-period') { 
+            removedPeriods.add(uniqueId); delete assignments[uniqueId]; button.closest('tr').remove(); updateAssignmentsUI(); hideTooltip(); return; 
+        }
+        
+        if (substitute) {
+            if (assignments[uniqueId] && assignments[uniqueId].substitute === substitute) delete assignments[uniqueId];
+            else {
+                let pData; 
+                if (uniqueId.startsWith('CASC_')) {
+                    const activeCascades = resolveCascades();
+                    pData = activeCascades[uniqueId];
+                } else {
+                    const tInfo = teacherData.find(t => t.initial === absentTeacher);
+                    if (tInfo.isSpecialCCA) pData = tInfo.timetable.find(p => p.uniqueId === uniqueId); else pData = tInfo.timetable[periodNum];
+                }
+                assignments[uniqueId] = { period: periodNum + 1, absentTeacher: absentTeacher, substitute: substitute, class: pData.class, section: pData.section, subject: pData.subject };
+            }
+            updateAssignmentsUI(); showTooltip(event, substitute);
+        }
+    }
+
+    // Evaluates if any assigned substitutes were busy, creating empty cascade gaps
+    function resolveCascades() {
+        let stable = false;
+        let currentCascades = {};
+        while (!stable) {
+            stable = true;
+            let newCascades = {};
+            Object.keys(assignments).forEach(assId => {
+                const ass = assignments[assId];
+                const pIdx = ass.period - 1;
+                const sub = ass.substitute;
+                const subTeacher = teacherData.find(t => t.initial === sub);
+                
+                if (subTeacher && !subTeacher.isSpecialCCA) {
+                    const subPeriod = subTeacher.timetable[pIdx];
+                    if (!isFree(subPeriod)) {
+                        const gapId = `CASC_${sub}_${pIdx}`;
+                        newCascades[gapId] = {
+                            uniqueId: gapId,
+                            periodIndex: pIdx,
+                            absentTeacher: sub, // the original teacher who is now substituting elsewhere
+                            class: subPeriod.class,
+                            section: subPeriod.section,
+                            subject: subPeriod.subject
+                        };
+                    }
+                }
+            });
+            
+            // If an assignment exists for a cascade gap that no longer exists, delete it and re-evaluate
+            Object.keys(assignments).forEach(assId => {
+                if (assId.startsWith('CASC_') && !newCascades[assId]) {
+                    delete assignments[assId];
+                    stable = false; 
+                }
+            });
+            currentCascades = newCascades;
+        }
+        return currentCascades;
+    }
+
+    function renderCascadeTable(activeCascades) {
+        const container = document.getElementById('cascade-tables-container');
+        const gapIds = Object.keys(activeCascades).sort();
+        
+        if (gapIds.length === 0) {
+            container.innerHTML = '';
+            container.dataset.gapIds = '';
+            return;
+        }
+        
+        const currentGapIds = container.dataset.gapIds || "";
+        const newGapIds = gapIds.join(',');
+        if (currentGapIds === newGapIds) return; // Only rebuild HTML if the gaps changed
+        
+        let html = `<h3 style="color:#dc3545; border-bottom:2px solid #dc3545; margin-top:40px;">Chain Substitutions (Filling the Gaps)</h3>
+                    <table><thead><tr><th>Period</th><th>Original Teacher</th><th>Class</th><th>Section</th><th>Subject</th><th>Available Teachers</th><th>Assigned</th><th>Status</th></tr></thead><tbody>`;
+        
+        const selectedTeachers = Array.from(document.querySelectorAll('input[name="absent-teacher"]:checked')).map(cb => cb.value);
+
+        gapIds.forEach(gapId => {
+            const gap = activeCascades[gapId];
+            const pIndex = gap.periodIndex;
+            const absentTeacherInitial = gap.absentTeacher;
+            const targetClassStr = `${gap.class} ${gap.section}`.trim();
+            const classHoverHtml = gap.class !== '-' ? ` class="class-hover-cell" data-class-key="${targetClassStr}"` : '';
+            
+            const buttonsHtml = createButtonsHtml(pIndex, gapId, targetClassStr, absentTeacherInitial, selectedTeachers);
+            
+            html += `<tr>
+                        <td>${pIndex + 1}</td>
+                        <td style="color:#dc3545; font-weight:bold;">${absentTeacherInitial}</td>
+                        <td${classHoverHtml}>${gap.class}</td>
+                        <td${classHoverHtml}>${gap.section}</td>
+                        <td>${gap.subject}</td>
+                        <td class="substitute-buttons">${buttonsHtml}</td>
+                        <td class="assigned-teacher" id="assigned-${gapId}">Not Assigned</td>
+                        <td style="font-size:0.85em; color:#6c757d; font-weight:bold;">Auto-generated</td>
+                     </tr>`;
+        });
+        
+        html += `</tbody></table>`;
+        container.innerHTML = html;
+        container.dataset.gapIds = newGapIds;
+    }
+
+    function updateAssignmentsUI() {
+        const activeCascades = resolveCascades();
+        renderCascadeTable(activeCascades);
+
+        const subCounts = new Map(); const busySubs = new Map();
+        Object.values(assignments).forEach(ass => {
+            subCounts.set(ass.substitute, (subCounts.get(ass.substitute) || 0) + 1);
+            const pIdx = ass.period - 1; if (!busySubs.has(pIdx)) busySubs.set(pIdx, new Set()); busySubs.get(pIdx).add(ass.substitute);
+        });
+
+        document.querySelectorAll('.substitute-buttons button').forEach(btn => {
+            if (btn.classList.contains('show-busy-btn')) return; // Ignore toggle button
+
+            const period = parseInt(btn.dataset.period); const uniqueId = btn.dataset.uniqueId; const sub = btn.dataset.substitute;
+            
+            if (!btn.classList.contains('busy-teacher-btn')) {
+                const origFree = calculateFreePeriods(sub); const assignedCount = subCounts.get(sub) || 0;
+                btn.textContent = `${sub} (${origFree - assignedCount})`;
+            }
+
+            const isActive = assignments[uniqueId] && assignments[uniqueId].substitute === sub;
+            if (isActive) btn.classList.add('selected'); else btn.classList.remove('selected');
+            
+            const busy = busySubs.get(period); btn.disabled = (busy && busy.has(sub)) && !isActive;
+        });
+
+        document.querySelectorAll('.assigned-teacher').forEach(td => { const uId = td.id.replace('assigned-', ''); td.textContent = assignments[uId] ? assignments[uId].substitute : 'Not Assigned'; });
+    }
+
+    function generateFinalReport() {
+        const selectedTeachers = Array.from(document.querySelectorAll('input[name="absent-teacher"]:checked')).map(cb => cb.value);
+        if (selectedTeachers.length === 0) return;
+        finalReportHeading.textContent = `Final Substitution Report for: ${selectedTeachers.join(', ')}`; finalReportTableBody.innerHTML = '';
+
+        selectedTeachers.forEach(absInit => {
+            const teacher = teacherData.find(t => t.initial === absInit); if(!teacher) return;
+            const toSub = [];
+            if (teacher.isSpecialCCA) {
+                teacher.timetable.forEach((period) => { const uId = period.uniqueId; if (!removedPeriods.has(uId)) toSub.push({ period: period.periodIndex + 1, className: period.class, section: period.section, subject: period.subject, substitute: assignments[uId] ? assignments[uId].substitute : '<strong>Please assign</strong>', isAssigned: !!assignments[uId] }); });
+            } else {
+                teacher.timetable.forEach((period, pIdx) => { const uId = `${absInit}-${pIdx}`; if (!isFree(period) && !removedPeriods.has(uId)) toSub.push({ period: pIdx + 1, className: period.class, section: period.section, subject: period.subject, substitute: assignments[uId] ? assignments[uId].substitute : '<strong>Please assign</strong>', isAssigned: !!assignments[uId] }); });
+            }
+
+            toSub.forEach((item, index) => {
+                const row = finalReportTableBody.insertRow(); if (!item.isAssigned) { row.style.backgroundColor = '#f8d7da'; row.style.color = '#721c24'; }
+                let rowHtml = `<td>${item.period}</td><td>${item.className}</td><td>${item.section}</td><td>${item.subject}</td><td>${item.substitute}</td>`;
+                if (index === 0 && toSub.length > 0) rowHtml += `<td rowspan="${toSub.length}">${absInit}</td>`;
+                row.innerHTML = rowHtml;
+            });
+        });
+
+        // Add Cascade Report Rows
+        const activeCascades = resolveCascades();
+        const cascadeGapIds = Object.keys(activeCascades).sort();
+        
+        if (cascadeGapIds.length > 0) {
+            const sepRow = finalReportTableBody.insertRow();
+            sepRow.innerHTML = `<td colspan="6" style="background-color:#e9ecef; font-weight:bold; text-align:center; color:#dc3545;">Chain Substitutions</td>`;
+            
+            cascadeGapIds.forEach(gapId => {
+                const gap = activeCascades[gapId];
+                const isAssig = !!assignments[gapId];
+                const subTxt = isAssig ? assignments[gapId].substitute : '<strong>Please assign</strong>';
+                
+                const row = finalReportTableBody.insertRow(); 
+                if (!isAssig) { row.style.backgroundColor = '#f8d7da'; row.style.color = '#721c24'; }
+                row.innerHTML = `<td>${gap.periodIndex + 1}</td><td>${gap.class}</td><td>${gap.section}</td><td>${gap.subject}</td><td>${subTxt}</td><td>${gap.absentTeacher}</td>`;
+            });
+        }
+
+        finalReportSection.classList.remove('hidden'); window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    async function exportToExcel() {
+        const selectedTeachers = Array.from(document.querySelectorAll('input[name="absent-teacher"]:checked')).map(cb => cb.value);
+        if (Object.keys(assignments).length === 0 && selectedTeachers.length === 0) { alert('No data to export.'); return; }
+
+        const workbook = new ExcelJS.Workbook(); const worksheet = workbook.addWorksheet('Substitution Report');
+        const colors = ['FFF2CC', 'D4EDDA', 'CCE5FF', 'F8D7DA', 'E2E3E5', 'F3D0CA', 'D1ECF1', 'D6D8D9'];
+
+        worksheet.mergeCells('A1:F1'); const titleCell = worksheet.getCell('A1');
+        titleCell.value = `SUBSTITUTION ${daySelector.options[daySelector.selectedIndex].text.toUpperCase()}`; 
+        titleCell.font = { name: 'Times New Roman', size: 14, bold: true }; titleCell.alignment = { horizontal: 'center', vertical: 'middle' }; titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
+
+        const headers = ["Period", "Class", "Section", "Subject", "Substitute Teacher", "Substitution For"];
+        const headerRow = worksheet.addRow(headers);
+        headerRow.font = { name: 'Times New Roman', bold: true }; headerRow.alignment = { horizontal: 'center', vertical: 'middle' }; headerRow.eachCell((cell) => cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } });
+
+        let curRow = 3; let colIdx = 0;
+
+        selectedTeachers.forEach(absInit => {
+            const teacher = teacherData.find(t => t.initial === absInit); if(!teacher) return;
+            const toSub = [];
+            if (teacher.isSpecialCCA) {
+                teacher.timetable.forEach((period) => { const uId = period.uniqueId; if (!removedPeriods.has(uId)) toSub.push({ period: period.periodIndex + 1, class: period.class, section: period.section, subject: period.subject, substitute: assignments[uId] ? assignments[uId].substitute : "Not Assigned" }); });
+            } else {
+                teacher.timetable.forEach((period, pIdx) => { const uId = `${absInit}-${pIdx}`; if (!isFree(period) && !removedPeriods.has(uId)) toSub.push({ period: pIdx + 1, class: period.class, section: period.section, subject: period.subject, substitute: assignments[uId] ? assignments[uId].substitute : "Not Assigned" }); });
+            }
+
+            if (toSub.length > 0) {
+                const sRow = curRow; const bgColor = colors[colIdx % colors.length]; colIdx++;
+                toSub.forEach((item) => {
+                    const row = worksheet.addRow([item.period, item.class, item.section, item.subject, item.substitute, absInit]);
+                    for(let c = 1; c <= 6; c++) { const cell = row.getCell(c); cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + bgColor } }; cell.alignment = { horizontal: 'center', vertical: 'middle' }; cell.font = c === 6 ? { name: 'Times New Roman', color: { argb: 'FFFF0000' }, bold: true } : { name: 'Times New Roman' }; }
+                    curRow++;
+                });
+                if (sRow < curRow - 1) worksheet.mergeCells(`F${sRow}:F${curRow - 1}`);
+            }
+        });
+
+        // Add Cascade Report Rows to Excel
+        const activeCascades = resolveCascades();
+        const cascadeGapIds = Object.keys(activeCascades).sort();
+        
+        if (cascadeGapIds.length > 0) {
+            const sepRow = worksheet.addRow(["", "CHAIN SUBSTITUTIONS", "", "", "", ""]);
+            sepRow.font = { bold: true, color: { argb: 'FFDC3545' } };
+            sepRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE9ECEF' } };
+            worksheet.mergeCells(`A${curRow}:F${curRow}`);
+            curRow++;
+            
+            const bgColor = 'FFFFE4E1'; // Light red/pink to distinguish
+            cascadeGapIds.forEach(gapId => {
+                const gap = activeCascades[gapId];
+                const sub = assignments[gapId] ? assignments[gapId].substitute : "Not Assigned";
+                const row = worksheet.addRow([gap.periodIndex + 1, gap.class, gap.section, gap.subject, sub, gap.absentTeacher]);
+                
+                for(let c = 1; c <= 6; c++) { 
+                    const cell = row.getCell(c); 
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgColor } }; 
+                    cell.alignment = { horizontal: 'center', vertical: 'middle' }; 
+                    cell.font = c === 6 ? { name: 'Times New Roman', color: { argb: 'FFFF0000' }, bold: true } : { name: 'Times New Roman' }; 
+                }
+                curRow++;
+            });
+        }
+
+        worksheet.eachRow((row) => row.eachCell((cell) => cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} }));
+        worksheet.columns = [{ width: 8 }, { width: 8 }, { width: 12 }, { width: 12 }, { width: 25 }, { width: 20 }];
+        const buffer = await workbook.xlsx.writeBuffer(); saveAs(new Blob([buffer]), `Substitution_${daySelector.value}.xlsx`);
+    }
+
+    // --- Hover / Tooltip Logic ---
+    assignmentTablesContainer.addEventListener('mouseover', function(e) { 
+        const btn = e.target.closest('button'); 
+        if (btn && btn.dataset.substitute && !btn.classList.contains('btn-danger') && !btn.classList.contains('show-busy-btn')) showTooltip(e, btn.dataset.substitute); 
+        
+        const classCell = e.target.closest('.class-hover-cell');
+        if (classCell) showClassTooltip(e, classCell.dataset.classKey);
+    });
+
+    assignmentTablesContainer.addEventListener('mouseout', function(e) { 
+        const btn = e.target.closest('button'); 
+        if (btn && btn.dataset.substitute && !btn.classList.contains('btn-danger')) hideTooltip(); 
+        
+        const classCell = e.target.closest('.class-hover-cell');
+        if (classCell) hideClassTooltip();
+    });
+
+    // Also attach to Cascade Container for dynamic elements
+    const cascadeContainer = document.getElementById('cascade-tables-container');
+    cascadeContainer.addEventListener('mouseover', function(e) { 
+        const btn = e.target.closest('button'); 
+        if (btn && btn.dataset.substitute && !btn.classList.contains('btn-danger') && !btn.classList.contains('show-busy-btn')) showTooltip(e, btn.dataset.substitute); 
+        const classCell = e.target.closest('.class-hover-cell');
+        if (classCell) showClassTooltip(e, classCell.dataset.classKey);
+    });
+    cascadeContainer.addEventListener('mouseout', function(e) { 
+        const btn = e.target.closest('button'); 
+        if (btn && btn.dataset.substitute && !btn.classList.contains('btn-danger')) hideTooltip(); 
+        const classCell = e.target.closest('.class-hover-cell');
+        if (classCell) hideClassTooltip();
+    });
+    cascadeContainer.addEventListener('click', handleAssignmentActions);
+
+    document.addEventListener('mousemove', function(e) { 
+        if (tooltip.classList.contains('visible')) moveTooltip(e); 
+        if (classTooltip.classList.contains('visible')) {
+            const offset = 15; let left = e.pageX + offset; let top = e.pageY + offset; 
+            if (left + classTooltip.offsetWidth > window.innerWidth) left = e.pageX - classTooltip.offsetWidth - offset; 
+            classTooltip.style.left = left + 'px'; classTooltip.style.top = top + 'px'; 
+        }
+    });
+
+    function showTooltip(e, tInit) {
+        const teacher = teacherData.find(t => t.initial === tInit); if (!teacher || teacher.isSpecialCCA) return; 
+        const subAss = {}; Object.values(assignments).forEach(ass => { if (ass.substitute === tInit) subAss[ass.period - 1] = ass; });
+
+        let headers = '<tr>'; let cells = '<tr>';
+        for (let i = 0; i < MAX_PERIODS; i++) {
+            headers += `<th>P${i + 1}</th>`;
+            if (subAss[i]) { 
+                cells += `<td class="tt-sub">${subAss[i].class} ${subAss[i].section}<br><strong>(${subAss[i].absentTeacher})</strong></td>`;
+            } else {
+                const orig = teacher.timetable[i];
+                if (!isFree(orig)) {
+                    cells += `<td class="tt-original">${orig.class} ${orig.section}</td>`;
+                } else {
+                    cells += `<td class="tt-free"></td>`;
+                }
+            }
+        }
+        headers += '</tr>'; cells += '</tr>';
+        const dName = teacher.fullName === 'NO NAME' ? `NO NAME (${teacher.initial})` : `${teacher.fullName} (${teacher.initial})`;
+        let subList = (teacher.subjectsTaught && teacher.subjectsTaught.size > 0) ? Array.from(teacher.subjectsTaught).join(', ') : "None";
+        tooltip.innerHTML = `<h4>${dName}</h4><div class="tooltip-subjects"><strong>Subjects:</strong> ${subList}</div><table><thead>${headers}</thead><tbody>${cells}</tbody></table>`;
+        tooltip.classList.add('visible'); moveTooltip(e);
+    }
+    
+    function hideTooltip() { tooltip.classList.remove('visible'); }
+    
+    function moveTooltip(e) { 
+        const offset = 15; let left = e.pageX + offset; let top = e.pageY + offset; 
+        if (left + tooltip.offsetWidth > window.innerWidth) left = e.pageX - tooltip.offsetWidth - offset; 
+        tooltip.style.left = left + 'px'; tooltip.style.top = top + 'px'; 
+    }
+
+    function showClassTooltip(e, classKey) {
+        const ct = classTeacherMap[classKey]; if (!ct) return;
+        let dName = "Not Assigned";
+        if (ct.initial) dName = ct.fullName === 'NO NAME' ? `NO NAME (${ct.initial})` : `${ct.fullName} (${ct.initial})`;
+        classTooltip.innerHTML = `<h4>${classKey}</h4><div style="text-align:center; padding-top:5px; padding-bottom:5px;"><strong>Class Teacher:</strong><br><span style="color:#0056b3; font-size:1.05em;">${dName}</span></div>`;
+        classTooltip.classList.add('visible');
+        const offset = 15; let left = e.pageX + offset; let top = e.pageY + offset; 
+        if (left + classTooltip.offsetWidth > window.innerWidth) left = e.pageX - classTooltip.offsetWidth - offset; 
+        classTooltip.style.left = left + 'px'; classTooltip.style.top = top + 'px'; 
+    }
+
+    function hideClassTooltip() { classTooltip.classList.remove('visible'); }
+
+    setDefaultDay(); autoLoadTimetable();
+
+</script>
+</body>
+</html>
