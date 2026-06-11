@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Substitution & Timetable Manager</title>
+    <title>Substitution Manager by Ajay Khajindar</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
@@ -16,6 +16,9 @@
             margin: 0;
             padding: 20px;
             line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
         }
         .container {
             max-width: 1200px;
@@ -25,12 +28,37 @@
             border-radius: 12px;
             box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
             position: relative;
+            flex: 1;
+            width: 100%;
+            box-sizing: border-box;
         }
         
         /* View Management */
         .view-section { display: none; }
         .view-section.active { display: block; animation: fadeIn 0.3s ease-in-out; }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Login Screen Styles */
+        .login-container {
+            max-width: 400px;
+            margin: 80px auto;
+            text-align: center;
+            padding: 40px;
+            background-color: #fff;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border: 1px solid #dee2e6;
+        }
+        .login-input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+            font-size: 1.1em;
+            box-sizing: border-box;
+            text-align: center;
+        }
 
         .header-container {
             display: flex;
@@ -45,6 +73,7 @@
             margin: 0;
             border: none;
             padding: 0;
+            font-size: 1.8em;
         }
         h2 { color: #0056b3; text-align: center; }
 
@@ -228,15 +257,42 @@
         .tt-free { background-color: #ffffff; color: #adb5bd;}
         .tt-original { background-color: #d4edda; color: #155724; font-weight: 500;} /* Green */
         .tt-sub { background-color: #fff3cd; color: #856404; font-weight: 500;} /* Yellow */
+
+        /* Site Footer */
+        .site-footer {
+            text-align: center;
+            padding: 20px;
+            margin-top: 30px;
+            color: #6c757d;
+            font-size: 0.95em;
+            border-top: 1px solid #dee2e6;
+        }
+        .site-footer a { color: #007bff; text-decoration: none; font-weight: bold; }
+        .site-footer a:hover { text-decoration: underline; }
     </style>
 </head>
 <body>
 
 <div class="container">
+
+    <div id="view-login" class="view-section active">
+        <div class="login-container">
+            <h2 style="margin-bottom: 10px; font-size: 2em;">Welcome</h2>
+            <p style="color: #6c757d; margin-bottom: 30px; font-size: 1.1em;">Please enter the password to access the Substitution Manager.</p>
+            
+            <input type="password" id="login-password" class="login-input" placeholder="Enter Password" onkeypress="if(event.key === 'Enter') checkPassword()">
+            
+            <button onclick="checkPassword()" class="btn-primary" style="width: 100%; font-size: 1.1em;">Login</button>
+            
+            <div id="login-error" style="color: #dc3545; margin-top: 15px; display: none; font-weight: bold;">
+                Incorrect Password!
+            </div>
+        </div>
+    </div>
     
-    <div id="view-substitution" class="view-section active">
+    <div id="view-substitution" class="view-section">
         <div class="header-container">
-            <h1>Daily Substitution Manager</h1>
+            <h1>Daily Substitution Manager by Ajay Khajindar</h1>
             <button id="nav-to-hub-btn" class="btn-info">View Master Timetables</button>
         </div>
         
@@ -358,10 +414,28 @@
 
 </div>
 
+<div class="site-footer">
+    Developed by <strong>Ajay Khajindar</strong> | Contact: 9420157827 | Email: <a href="mailto:ajay.watchout@gmail.com">ajay.watchout@gmail.com</a>
+</div>
+
 <div id="teacher-tooltip" class="teacher-tooltip"></div>
 <div id="class-tooltip" class="teacher-tooltip" style="min-width: 200px;"></div>
 
 <script>
+    // --- Login Logic ---
+    function checkPassword() {
+        const pwd = document.getElementById('login-password').value;
+        if (pwd === 'Ajayk') {
+            switchView(document.getElementById('view-substitution'));
+            // Reset error if needed
+            document.getElementById('login-error').style.display = 'none';
+        } else {
+            const err = document.getElementById('login-error');
+            err.style.display = 'block';
+            setTimeout(() => err.style.display = 'none', 3000);
+        }
+    }
+
     // --- Global Variables & Memory Banks ---
     const freePeriod = { class: '-', section: '-', subject: 'Free' };
     const daysOfWeek = ["MON", "TUE", "WED", "THURS", "FRI", "SAT"];
@@ -1007,7 +1081,7 @@
                         newCascades[gapId] = {
                             uniqueId: gapId,
                             periodIndex: pIdx,
-                            absentTeacher: sub, // the original teacher who is now substituting elsewhere
+                            absentTeacher: sub, 
                             class: subPeriod.class,
                             section: subPeriod.section,
                             subject: subPeriod.subject
@@ -1016,7 +1090,6 @@
                 }
             });
             
-            // If an assignment exists for a cascade gap that no longer exists, delete it and re-evaluate
             Object.keys(assignments).forEach(assId => {
                 if (assId.startsWith('CASC_') && !newCascades[assId]) {
                     delete assignments[assId];
@@ -1040,7 +1113,7 @@
         
         const currentGapIds = container.dataset.gapIds || "";
         const newGapIds = gapIds.join(',');
-        if (currentGapIds === newGapIds) return; // Only rebuild HTML if the gaps changed
+        if (currentGapIds === newGapIds) return; 
         
         let html = `<h3 style="color:#dc3545; border-bottom:2px solid #dc3545; margin-top:40px;">Chain Substitutions (Filling the Gaps)</h3>
                     <table><thead><tr><th>Period</th><th>Original Teacher</th><th>Class</th><th>Section</th><th>Subject</th><th>Available Teachers</th><th>Assigned</th><th>Status</th></tr></thead><tbody>`;
@@ -1084,7 +1157,7 @@
         });
 
         document.querySelectorAll('.substitute-buttons button').forEach(btn => {
-            if (btn.classList.contains('show-busy-btn')) return; // Ignore toggle button
+            if (btn.classList.contains('show-busy-btn')) return; 
 
             const period = parseInt(btn.dataset.period); const uniqueId = btn.dataset.uniqueId; const sub = btn.dataset.substitute;
             
@@ -1124,7 +1197,6 @@
             });
         });
 
-        // Add Cascade Report Rows
         const activeCascades = resolveCascades();
         const cascadeGapIds = Object.keys(activeCascades).sort();
         
@@ -1183,7 +1255,6 @@
             }
         });
 
-        // Add Cascade Report Rows to Excel
         const activeCascades = resolveCascades();
         const cascadeGapIds = Object.keys(activeCascades).sort();
         
@@ -1194,7 +1265,7 @@
             worksheet.mergeCells(`A${curRow}:F${curRow}`);
             curRow++;
             
-            const bgColor = 'FFFFE4E1'; // Light red/pink to distinguish
+            const bgColor = 'FFFFE4E1'; 
             cascadeGapIds.forEach(gapId => {
                 const gap = activeCascades[gapId];
                 const sub = assignments[gapId] ? assignments[gapId].substitute : "Not Assigned";
@@ -1232,7 +1303,6 @@
         if (classCell) hideClassTooltip();
     });
 
-    // Also attach to Cascade Container for dynamic elements
     const cascadeContainer = document.getElementById('cascade-tables-container');
     cascadeContainer.addEventListener('mouseover', function(e) { 
         const btn = e.target.closest('button'); 
