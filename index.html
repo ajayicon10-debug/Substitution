@@ -239,9 +239,9 @@
 
         .hidden { display: none !important; }
 
-        /* Split Cell Formatting for Class Timetable */
-        .cell-subject { font-weight: bold; color: #0056b3; border-bottom: 1px dashed #adb5bd !important; }
-        .cell-teacher { color: #495057; font-size: 0.9em; font-weight: bold; background-color: #f8f9fa; }
+        /* Split Cell Formatting for Class & Teacher Timetable */
+        .class-subj { font-weight: bold; color: #0056b3; border-bottom: 1px dashed #adb5bd !important; }
+        .class-teach { color: #495057; font-size: 0.9em; font-weight: bold; background-color: #f8f9fa; }
 
         /* Class Hover Cells (For Step 2) */
         .class-hover-cell { cursor: help; color: #0056b3; font-weight: 500; transition: background-color 0.2s; }
@@ -427,7 +427,6 @@
         const pwd = document.getElementById('login-password').value;
         if (pwd === 'Ajayk') {
             switchView(document.getElementById('view-substitution'));
-            // Reset error if needed
             document.getElementById('login-error').style.display = 'none';
         } else {
             const err = document.getElementById('login-error');
@@ -573,8 +572,13 @@
                     if (val !== '') {
                         let initial = nameToInitialMap.has(val) ? nameToInitialMap.get(val) : val;
                         if (!masterTeacherData[initial]) {
-                            masterTeacherData[initial] = { fullName: resolveTeacherName(initial), timetable: Array(MAX_PERIODS).fill(null).map(() => ({})) };
+                            masterTeacherData[initial] = { 
+                                fullName: resolveTeacherName(initial), 
+                                timetable: Array(MAX_PERIODS).fill(null).map(() => ({})),
+                                subjects: Array(MAX_PERIODS).fill(null).map(() => ({}))
+                            };
                             masterTeacherData[initial].timetable.forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
+                            masterTeacherData[initial].subjects.forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
                         }
                     }
                 }
@@ -610,14 +614,26 @@
                             const init = tInit.trim();
                             if (init !== '') {
                                 if (!masterTeacherData[init]) {
-                                    masterTeacherData[init] = { fullName: resolveTeacherName(init), timetable: Array(MAX_PERIODS).fill(null).map(() => ({})) };
+                                    masterTeacherData[init] = { 
+                                        fullName: resolveTeacherName(init), 
+                                        timetable: Array(MAX_PERIODS).fill(null).map(() => ({})),
+                                        subjects: Array(MAX_PERIODS).fill(null).map(() => ({}))
+                                    };
                                     masterTeacherData[init].timetable.forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
+                                    masterTeacherData[init].subjects.forEach(p => daysOfWeek.forEach(d => p[d] = "-"));
                                 }
-                                const existing = masterTeacherData[init].timetable[periodIndex][currentDay];
-                                if (existing && existing !== "-") {
-                                    if(!existing.includes(classKey)) masterTeacherData[init].timetable[periodIndex][currentDay] = existing + ", " + classKey;
+                                const existingClass = masterTeacherData[init].timetable[periodIndex][currentDay];
+                                if (existingClass && existingClass !== "-") {
+                                    if(!existingClass.includes(classKey)) {
+                                        masterTeacherData[init].timetable[periodIndex][currentDay] = existingClass + ", " + classKey;
+                                    }
+                                    const existingSubj = masterTeacherData[init].subjects[periodIndex][currentDay];
+                                    if (existingSubj && existingSubj !== info.subject && !existingSubj.includes(info.subject)) {
+                                         masterTeacherData[init].subjects[periodIndex][currentDay] = existingSubj + " / " + info.subject;
+                                    }
                                 } else {
                                     masterTeacherData[init].timetable[periodIndex][currentDay] = classKey;
+                                    masterTeacherData[init].subjects[periodIndex][currentDay] = info.subject || "";
                                 }
                             }
                         });
@@ -644,13 +660,47 @@
     }
 
     // --- Rendering HTML Timetables ---
-    function generateTableHTML(title, dataMatrix, exportType, exportId) {
-        let headersHTML = `<tr><th>Period</th>` + daysOfWeek.map(d => `<th>${d}</th>`).join('') + `</tr>`;
-        let rowsHTML = '';
+    function generateTableHTML(title, exportType, exportId) {
+        let headersHTML = `<tr><th>Period</th>` + daysOfWeek.map(d => `<th>${d}</th>`).join('');
         
-        for(let i = 0; i < MAX_PERIODS; i++) {
+        let summaryList = [];
+        let totalPeriods = 0;
+        let dataMatrixClass, dataMatrixSubj;
+
+        if (exportType === 'teacher') {
+            dataMatrixClass = masterTeacherData[exportId].timetable;
+            dataMatrixSubj = masterTeacherData[exportId].subjects;
+            let summaryMap = {};
+            for (let i = 0; i < MAX_PERIODS; i++) {
+                daysOfWeek.forEach(d => {
+                    let cStr = dataMatrixClass[i][d];
+                    let sStr = dataMatrixSubj[i][d];
+                    if (cStr && cStr !== "-") {
+                        totalPeriods++;
+                        let key = cStr + "||" + sStr;
+                        if (!summaryMap[key]) summaryMap[key] = { cls: cStr, sub: sStr, count: 0 };
+                        summaryMap[key].count++;
+                    }
+                });
+            }
+            summaryList = Object.values(summaryMap).sort((a,b) => b.count - a.count);
+            headersHTML += `<th style="border-left: 2px solid #0056b3;">Class</th><th>Subject</th><th>Lectures</th>`;
+        }
+        
+        headersHTML += `</tr>`;
+        
+        let displayTitle = title;
+        if (exportType === 'teacher') {
+            displayTitle += ` <span style="color:#28a745; font-size:0.85em; margin-left:15px;">(Total Periods: ${totalPeriods})</span>`;
+        }
+
+        let rowsHTML = '';
+        let rowCount = exportType === 'teacher' ? Math.max(MAX_PERIODS, summaryList.length) : MAX_PERIODS;
+        
+        for(let i = 0; i < rowCount; i++) {
             if (exportType === 'class') {
                 let subjCells = ''; let teachCells = '';
+                let dataMatrix = masterClassData[exportId];
                 daysOfWeek.forEach(d => {
                     let val = dataMatrix[i][d];
                     if (val === "-" || !val) {
@@ -671,21 +721,51 @@
                     }
                 });
                 rowsHTML += `<tr><td rowspan="2"><strong>${i + 1}</strong></td>${subjCells}</tr><tr>${teachCells}</tr>`;
-            } else {
-                let rowCells = `<td><strong>${i + 1}</strong></td>`;
-                daysOfWeek.forEach(d => {
-                    let val = dataMatrix[i][d];
-                    rowCells += `<td class="${val === "-" ? 'tt-free' : ''}">${val === "-" ? "" : val}</td>`;
-                });
-                rowsHTML += `<tr>${rowCells}</tr>`;
+            } else if (exportType === 'teacher') {
+                let classCells = ''; let subjCells = '';
+                let isExtraRow = i >= MAX_PERIODS;
+
+                if (!isExtraRow) {
+                    daysOfWeek.forEach(d => {
+                        let valClass = dataMatrixClass[i][d];
+                        let valSubj = dataMatrixSubj[i][d];
+                        if (valClass === "-" || !valClass) {
+                            classCells += `<td class="tt-free class-subj"></td>`;
+                            subjCells += `<td class="tt-free class-teach"></td>`;
+                        } else {
+                            classCells += `<td class="class-subj">${valClass}</td>`;
+                            subjCells += `<td class="class-teach">${valSubj}</td>`;
+                        }
+                    });
+                } else {
+                    daysOfWeek.forEach(d => {
+                        classCells += `<td class="tt-free class-subj" style="border:none;"></td>`;
+                        subjCells += `<td class="tt-free class-teach" style="border:none;"></td>`;
+                    });
+                }
+
+                let sumCls = "", sumSub = "", sumCnt = "";
+                if (i < summaryList.length) {
+                    sumCls = summaryList[i].cls; sumSub = summaryList[i].sub; sumCnt = summaryList[i].count;
+                }
+
+                // FIX: Use rowspan=2 for the summary columns so they perfectly align without split issues
+                let sumTd = `<td rowspan="2" style="vertical-align:middle; border-left: 2px solid #0056b3;">${sumCls}</td>
+                             <td rowspan="2" style="vertical-align:middle;">${sumSub}</td>
+                             <td rowspan="2" style="vertical-align:middle; font-weight:bold; color:#0056b3; font-size:1.1em;">${sumCnt}</td>`;
+
+                let pLabel = !isExtraRow ? `<strong>${i + 1}</strong>` : '';
+                let pTd = !isExtraRow ? `<td rowspan="2">${pLabel}</td>` : `<td rowspan="2" style="border:none;"></td>`;
+
+                rowsHTML += `<tr>${pTd}${classCells}${sumTd}</tr><tr>${subjCells}</tr>`;
             }
         }
 
         return `
             <div class="tt-block">
                 <div class="tt-block-header">
-                    <h3>${title}</h3>
-                    <button class="btn-primary btn-sm" onclick="exportMasterToExcel('${exportType}', '${exportId}', '${title}')">Download as Excel</button>
+                    <h3 style="display:flex; align-items:center;">${displayTitle}</h3>
+                    <button class="btn-primary btn-sm" onclick="exportMasterToExcel('${exportType}', '${exportId}', '${title.replace(/'/g, "\\'")}')">Download as Excel</button>
                 </div>
                 <table><thead>${headersHTML}</thead><tbody>${rowsHTML}</tbody></table>
             </div>
@@ -699,7 +779,7 @@
         Object.keys(masterTeacherData).sort().forEach(init => {
             if (filter === 'ALL' || filter === init) {
                 const name = masterTeacherData[init].fullName;
-                container.innerHTML += generateTableHTML(name === 'NO NAME' ? `Timetable - ${init}` : `Timetable - ${name} (${init})`, masterTeacherData[init].timetable, 'teacher', init);
+                container.innerHTML += generateTableHTML(name === 'NO NAME' ? `Timetable - ${init}` : `Timetable - ${name} (${init})`, 'teacher', init);
             }
         });
     }
@@ -710,7 +790,7 @@
         container.innerHTML = '';
         Object.keys(masterClassData).sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).forEach(cls => {
             if (filter === 'ALL' || filter === cls) {
-                container.innerHTML += generateTableHTML(`Class Timetable - ${cls}`, masterClassData[cls], 'class', cls);
+                container.innerHTML += generateTableHTML(`Class Timetable - ${cls}`, 'class', cls);
             }
         });
     }
@@ -720,25 +800,54 @@
 
     // --- Excel Export Engine ---
     function populateWorksheet(worksheet, type, id, title) {
-        worksheet.mergeCells('A1:H1'); 
+        let summaryList = [];
+        let totalPeriods = 0;
+        let dataMatrixClass, dataMatrixSubj;
+        
+        if (type === 'teacher') {
+            dataMatrixClass = masterTeacherData[id].timetable;
+            dataMatrixSubj = masterTeacherData[id].subjects;
+            let summaryMap = {};
+            for (let i = 0; i < MAX_PERIODS; i++) {
+                daysOfWeek.forEach(d => {
+                    let cStr = dataMatrixClass[i][d];
+                    let sStr = dataMatrixSubj[i][d];
+                    if (cStr && cStr !== "-") {
+                        totalPeriods++;
+                        let key = cStr + "||" + sStr;
+                        if (!summaryMap[key]) summaryMap[key] = { cls: cStr, sub: sStr, count: 0 };
+                        summaryMap[key].count++;
+                    }
+                });
+            }
+            summaryList = Object.values(summaryMap).sort((a,b) => b.count - a.count);
+        }
+
+        let displayTitle = type === 'teacher' ? `${title.toUpperCase()} [TOTAL PERIODS: ${totalPeriods}]` : title.toUpperCase();
+
+        worksheet.mergeCells(type === 'teacher' ? 'A1:K1' : 'A1:H1'); 
         const titleCell = worksheet.getCell('A1');
-        titleCell.value = title.toUpperCase();
+        titleCell.value = displayTitle;
         titleCell.font = { name: 'Times New Roman', size: 14, bold: true };
         titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
         titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCE4D6' } };
 
         const headers = ["Period", "MON", "TUE", "WED", "THURS", "FRI", "SAT"];
+        if (type === 'teacher') headers.push("Class", "Subject", "Lectures");
+
         const headerRow = worksheet.addRow(headers);
         headerRow.font = { name: 'Times New Roman', bold: true };
         headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
-        headerRow.eachCell((cell) => {
+        headerRow.eachCell((cell, colNumber) => {
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE9ECEF' } };
-            cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+            let leftBorder = (type === 'teacher' && colNumber === 8) ? 'medium' : 'thin';
+            cell.border = { top: {style:'thin'}, left: {style:leftBorder}, bottom: {style:'thin'}, right: {style:'thin'} };
         });
 
-        let dataMatrix = type === 'class' ? masterClassData[id] : masterTeacherData[id].timetable;
+        let rowCount = type === 'teacher' ? Math.max(MAX_PERIODS, summaryList.length) : MAX_PERIODS;
+        let dataMatrix = type === 'class' ? masterClassData[id] : null;
 
-        for (let i = 0; i < MAX_PERIODS; i++) {
+        for (let i = 0; i < rowCount; i++) {
             if (type === 'class') {
                 const rowSubj = [i + 1]; const rowTeach = [""];
                 daysOfWeek.forEach(d => {
@@ -765,17 +874,58 @@
                     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
                     cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
                 }));
-            } else {
-                const rowData = [i + 1];
-                daysOfWeek.forEach(d => rowData.push(dataMatrix[i][d] === "-" ? "" : dataMatrix[i][d]));
-                const row = worksheet.addRow(rowData);
-                row.eachCell((cell) => {
-                    cell.font = { name: 'Times New Roman' }; cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-                    cell.border = { top: {style:'thin'}, left: {style:'thin'}, bottom: {style:'thin'}, right: {style:'thin'} };
+            } else if (type === 'teacher') {
+                let isExtraRow = i >= MAX_PERIODS;
+                const rowClass = [!isExtraRow ? i + 1 : ""]; 
+                const rowSubj = [""];
+                
+                daysOfWeek.forEach(d => {
+                    if (!isExtraRow) {
+                        let valClass = dataMatrixClass[i][d];
+                        let valSubj = dataMatrixSubj[i][d];
+                        if (valClass === "-" || !valClass) {
+                            rowClass.push(""); rowSubj.push("");
+                        } else {
+                            rowClass.push(valClass); rowSubj.push(valSubj);
+                        }
+                    } else {
+                        rowClass.push(""); rowSubj.push("");
+                    }
                 });
+                
+                let sumCls = "", sumSub = "", sumCnt = "";
+                if (i < summaryList.length) {
+                    sumCls = summaryList[i].cls; sumSub = summaryList[i].sub; sumCnt = summaryList[i].count;
+                }
+                rowClass.push(sumCls, sumSub, sumCnt);
+                rowSubj.push("", "", ""); // placeholders
+                
+                const r1 = worksheet.addRow(rowClass); const r2 = worksheet.addRow(rowSubj);
+                worksheet.mergeCells(`A${r1.number}:A${r2.number}`);
+                
+                // FIX: Merge cells for the summary columns so there are no blank rows in Excel
+                worksheet.mergeCells(`H${r1.number}:H${r2.number}`);
+                worksheet.mergeCells(`I${r1.number}:I${r2.number}`);
+                worksheet.mergeCells(`J${r1.number}:J${r2.number}`);
+                
+                [r1, r2].forEach((r, idx) => r.eachCell((cell, colNumber) => {
+                    cell.font = idx === 0 ? { name: 'Times New Roman', bold: true } : { name: 'Times New Roman' };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                    let leftB = (colNumber === 8) ? 'medium' : 'thin';
+                    
+                    if (isExtraRow && colNumber < 8) {
+                        cell.border = {}; // blank out completely empty grid cells
+                    } else {
+                        cell.border = { top: {style:'thin'}, left: {style:leftB}, bottom: {style:'thin'}, right: {style:'thin'} };
+                    }
+                }));
             }
         }
-        worksheet.columns = [ { width: 10 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 } ];
+        if (type === 'class') {
+            worksheet.columns = [ { width: 10 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 } ];
+        } else {
+            worksheet.columns = [ { width: 10 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 10 } ];
+        }
     }
 
     async function exportMasterToExcel(type, id, title) {
